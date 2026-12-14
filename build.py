@@ -10,6 +10,7 @@ Runs in GitHub Actions daily at 06:00 UTC (~09:00 Istanbul).
 import os
 import json
 import sys
+from datetime import datetime, timezone
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -135,6 +136,25 @@ def main():
         f.write(output)
 
     print(f'OK: Generated index.html with {len(tweets)} tweets')
+
+    write_today(tweets)
+
+
+def write_today(tweets, limit=20):
+    """Small today.json for the iPhone widget: the newest day's tweets only."""
+    day = tweets[0]['d'] if tweets else ''
+    todays = [t for t in tweets if t['d'] == day]
+    todays.sort(key=lambda t: (t['ms'], t['ps'] or 0, t['v']), reverse=True)
+    keep = ('u', 't', 'url', 'l', 'v', 'r', 'c', 'ps', 'ms', 'gs')
+    out = {
+        'at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'day': day,
+        'count': len(todays),
+        'tweets': [{k: t[k] for k in keep} for t in todays[:limit]],
+    }
+    with open('today.json', 'w', encoding='utf-8') as f:
+        json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
+    print(f'OK: Generated today.json with {len(out["tweets"])} of {len(todays)} tweets for {day}')
 
 
 if __name__ == '__main__':
